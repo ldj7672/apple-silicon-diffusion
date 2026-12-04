@@ -1,0 +1,26 @@
+# version: 0.0.0
+
+var {
+    model_path = "diffusion.gguf"
+    text_path = "encoder.gguf"
+    vae_path = "vae.safetensors"
+    output_path = "qwen-latent.npy"
+    prompt = "A teal ceramic teapot on a wooden table in a sunlit studio, side lighting, product photograph"
+    seed = 47
+    width = 512
+    height = 512
+}
+
+fn main() {
+    model = load_dit(model_path, family = "qwen_image_2_1", params_backend = "cpu", flash_attn_mode = "off")
+    text = load_text_encoder(text_path, family = "qwen_image_2_1", params_backend = "cpu", flash_attn_mode = "off")
+    vae = load_vae(vae_path, family = "qwen_image_2_1", params_backend = "cpu", flash_attn_mode = "off")
+    base = tensor::zeros(latent_shape(vae, width = width, height = height))
+    condition = encode_prompt(text, prompt, width = width, height = height)
+    predict = predictor(model, condition)
+    sigmas = tensor::vector([1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0.0])
+    rng = make_rng("cpu", seed = seed)
+    start = add_noise(predict, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])
+    latent = sample(start, sigmas, predict = predict, method = "euler", rng = rng)
+    tensor::save(output_path, latent)
+}

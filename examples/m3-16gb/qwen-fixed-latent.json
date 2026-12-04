@@ -1,0 +1,100 @@
+{
+  "date": "2026-12-05",
+  "machine": {
+    "model": "MacBook Air",
+    "chip": "Apple M3",
+    "memory_gib": 16,
+    "macos": "15.5"
+  },
+  "runtime": {
+    "name": "stable-diffusion.cpp",
+    "revision": "5fdf590e4aa44598bdaeec3fbfa956aaed98b609",
+    "backend": "Metal"
+  },
+  "model": "qwen-image-2.1-turbo",
+  "weights": {
+    "diffusion": {
+      "repo": "unsloth/Qwen-Image-2.1-Turbo-GGUF",
+      "revision": "bd53e520a64472adaff780da0b2f2d7eb1605e30",
+      "filename": "qwen-image-2.1-turbo-Q4_K_S.gguf"
+    },
+    "encoder": {
+      "repo": "Qwen/Qwen3-VL-8B-Instruct-GGUF",
+      "revision": "f982a07559d4a2f6c8744d840bf6fccab30eea96",
+      "filename": "Qwen3VL-8B-Instruct-Q4_K_M.gguf"
+    },
+    "vae": {
+      "repo": "Comfy-Org/Qwen-Image-2.1",
+      "revision": "aacf31a6d48e707f352ecba714cee0680da3479b",
+      "filename": "vae/qwen_image_2.1_vae_bf16.safetensors"
+    },
+    "tiny_vae": {
+      "repo": "madebyollin/taeqi2_1",
+      "revision": "5d62f11fee0068b4df7bd699ddab685e32174010",
+      "filename": "taeqi2_1.safetensors"
+    }
+  },
+  "prompt": "A teal ceramic teapot on a wooden table in a sunlit studio, side lighting, product photograph",
+  "seed": 47,
+  "steps": 8,
+  "image_size": [
+    512,
+    512
+  ],
+  "dit_latent": {
+    "shape": [
+      1,
+      64,
+      32,
+      32
+    ],
+    "dtype": "float32",
+    "sha256_of_npy": "78b04635bd5d1fc8a4817a6bc13cac0e304a4c0550ed20de80d62020f2641d7e"
+  },
+  "input_conversion": "Each decoder applies its own upstream dit_to_vae_latents transform to the same denoised tensor.",
+  "metric": "VAE decode graph time recorded by the upstream Metal runtime, rounded to 10 ms.",
+  "warmup_ms": {
+    "original": 6530,
+    "preview": 430
+  },
+  "measured_order": [
+    "original",
+    "preview",
+    "preview",
+    "original",
+    "original",
+    "preview",
+    "preview",
+    "original",
+    "original",
+    "preview",
+    "preview",
+    "original"
+  ],
+  "samples_ms": {
+    "original": [
+      6170,
+      6220,
+      6240,
+      6100,
+      6190,
+      6120
+    ],
+    "preview": [
+      220,
+      180,
+      190,
+      190,
+      220,
+      190
+    ]
+  },
+  "median_ms": {
+    "original": 6180,
+    "preview": 190
+  },
+  "decoder_speedup": 32.53,
+  "rgb_psnr_db": 34.19,
+  "rgb_mae": 2.853,
+  "alpha_mae": 0.227
+}

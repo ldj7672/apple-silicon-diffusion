@@ -1,0 +1,22 @@
+# version: 0.0.0
+
+var {
+    vae_path = "vae.safetensors"
+    tiny_path = "taeqi2_1.safetensors"
+    latent_path = "qwen-latent.npy"
+    original_path = "qwen-original.png"
+    preview_path = "qwen-preview.png"
+}
+
+fn decode(vae, latent) {
+    return vae_decode(vae, dit_to_vae_latents(vae, latent))
+}
+
+fn main() {
+    original = load_vae(vae_path, family = "qwen_image_2_1", params_backend = "cpu", flash_attn_mode = "off")
+    tiny = load_tae(tiny_path, family = "qwen_image_2_1", params_backend = "cpu", flash_attn_mode = "off", decode_only = true)
+    latent = tensor::load(latent_path)
+    image::save(original_path, decode(original, latent))
+    image::save(preview_path, decode(tiny, latent))
+    return map([original, tiny, tiny, original, original, tiny, tiny, original, original, tiny, tiny, original], process = decode, latent = latent)
+}
