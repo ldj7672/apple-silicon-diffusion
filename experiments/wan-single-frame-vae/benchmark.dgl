@@ -1,0 +1,20 @@
+# version: 0.0.0
+var {
+    vae_path = "vae.safetensors"
+    family = "qwen_image_2_1"
+    compute_backend = "MTL0"
+    latent_path = "latent.npy"
+    output_path = "image.npy"
+    warm_samples = [1, 2, 3]
+    circular = false
+}
+fn decode(index, vae, latent, circular) {
+    return vae_decode(vae, latent, dtype = "f32", circular_x = circular, circular_y = circular)
+}
+fn main() {
+    vae = load_vae(vae_path, family = family, backend = compute_backend, params_backend = "cpu", flash_attn_mode = "off")
+    latent = dit_to_vae_latents(vae, tensor::load(latent_path))
+    warm = decode(0, vae, latent, circular)
+    tensor::save(output_path, warm)
+    return map(warm_samples, process = decode, vae = vae, latent = latent, circular = circular)
+}

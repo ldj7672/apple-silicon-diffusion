@@ -1,0 +1,27 @@
+diff --git a/src/model/vae/wan_vae.hpp b/src/model/vae/wan_vae.hpp
+index 8a61ffe..a9b6641 100644
+--- a/src/model/vae/wan_vae.hpp
++++ b/src/model/vae/wan_vae.hpp
+@@ -81,6 +81,22 @@ namespace WAN {
+             int lp2 = 2 * std::get<0>(padding);
+             int rp2 = 0;
+
++            if (cache_x == nullptr && x->ne[2] == 1 && x->ne[3] == in_channels &&
++                !ctx->circular_x_enabled && !ctx->circular_y_enabled &&
++                lp2 == (w->ne[2] - 1) * std::get<0>(dilation)) {
++                // With zero padding, only the final temporal tap overlaps the input frame.
++                if (w->ne[2] > 1) {
++                    auto tap = ggml_view_4d(ctx->ggml_ctx, w, w->ne[0], w->ne[1], 1, w->ne[3],
++                                            w->nb[1], w->nb[2], w->nb[3], (w->ne[2] - 1) * w->nb[2]);
++                    w        = ggml_ext_cont(ctx, tap);
++                }
++                return ggml_ext_conv_3d(ctx, x, w, b, in_channels,
++                                        std::get<2>(stride), std::get<1>(stride), std::get<0>(stride),
++                                        lp0, lp1, 0,
++                                        std::get<2>(dilation), std::get<1>(dilation), std::get<0>(dilation),
++                                        false, ctx->conv3d_direct_enabled, scale, true);
++            }
++
+             if (cache_x != nullptr && lp2 > 0) {
+                 x = ggml_concat(ctx->ggml_ctx, cache_x, x, 2);
+                 lp2 -= (int)cache_x->ne[2];

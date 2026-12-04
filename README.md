@@ -18,6 +18,8 @@ The project provides tested model profiles, paired speed and image-quality measu
 
 The compact decoder is a preview option with a quality trade-off. The report includes the FLUX.3 and Qwen whole-run timings and the settings used to reproduce each comparison. [Performance report](docs/performance.md)
 
+The [single-frame VAE experiment](experiments/wan-single-frame-vae/) compares an optional C++ patch against the stock runtime with the original weights held fixed.
+
 ## Quick start
 
 From a checkout, use native Apple Silicon Python 3.12, CMake on `PATH`, and Xcode Command Line Tools. The Metal package installs the Hub client, NumPy and Pillow. The runtime is built once and goes in `~/.cache/silicon-diffusion`.

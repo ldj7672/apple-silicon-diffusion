@@ -1,0 +1,12 @@
+# version: 0.0.0
+var {
+    vae_path = "vae.safetensors"
+    input_image = "input.png"
+    output_path = "latent.npy"
+}
+fn main() {
+    vae = load_vae(vae_path, family = "qwen_image", params_backend = "cpu", flash_attn_mode = "off")
+    image = image::load(input_image)
+    latent = vae_encode(vae, image, make_rng("cpu", seed = 47), posterior = "mode")
+    tensor::save(output_path, vae_to_dit_latents(vae, latent))
+}
