@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import torch
 
-from turbo import load_benchmark_cases, profile_stages
+from silicon_diffusion.mps import load_benchmark_cases, profile_stages
 
 
 class BenchmarkTests(unittest.TestCase):

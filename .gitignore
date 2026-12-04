@@ -1,4 +1,7 @@
 .venv/
 .runtime/
+*.egg-info/
+build/
+dist/
 __pycache__/
 outputs/

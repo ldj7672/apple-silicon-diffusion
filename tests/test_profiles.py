@@ -2,7 +2,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from profiles import MODELS, latent_metadata, resolve_latent_profile, resolve_profile
+from silicon_diffusion.profiles import (
+    MODELS,
+    latent_metadata,
+    resolve_latent_profile,
+    resolve_profile,
+)
 
 
 class ProfileTests(unittest.TestCase):

@@ -4,7 +4,15 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from modern import MODELS, Weight, build_command, read_profile, render
+from silicon_diffusion.metal import (
+    MODELS,
+    Model,
+    Weight,
+    build_command,
+    read_profile,
+    render,
+    resolve_assets,
+)
 
 
 class ModernProfilesTests(unittest.TestCase):
@@ -35,6 +43,23 @@ class ModernProfilesTests(unittest.TestCase):
         make_baseline[idx] = make_flash[idx]
         self.assertEqual(make_baseline, make_flash)
 
+    def test_preview_only_replaces_the_qwen_decoder(self):
+        model = MODELS["qwen-image-2.1-turbo"]
+        weights = {
+            role: Path(role) for role in ("diffusion", "encoder", "vae", "tiny_vae")
+        }
+        args = SimpleNamespace(prompt="A teapot", seed=47, width=512, height=512)
+        original = build_command(
+            Path("sd-cli"), model, weights, args, Path("out.png"), False
+        )
+        preview = build_command(
+            Path("sd-cli"), model, weights, args, Path("out.png"), False, tiny=True
+        )
+        idx = original.index("--vae")
+        self.assertEqual(preview[idx : idx + 2], ["--taesd", "tiny_vae"])
+        original[idx : idx + 2] = preview[idx : idx + 2]
+        self.assertEqual(original, preview)
+
     def test_recipe_resolves_local_weights_relative_to_profile(self):
         with TemporaryDirectory() as directory:
             profile = Path(directory) / "recipe.toml"
@@ -58,12 +83,31 @@ class ModernProfilesTests(unittest.TestCase):
         args = SimpleNamespace(
             model="flux3-klein", prompt="A teapot", seed=47, width=512, height=512
         )
-        with TemporaryDirectory() as directory, patch("modern.subprocess.run"):
+        with (
+            TemporaryDirectory() as directory,
+            patch("silicon_diffusion.metal.subprocess.run"),
+        ):
             output = Path(directory) / "result.png"
             output.write_bytes(b"previous output")
             with self.assertRaisesRegex(ValueError, "Generation failed"):
                 render(Path("sd-cli"), model, weights, args, output, flash=False)
             self.assertEqual(output.read_bytes(), b"previous output")
+
+    def test_preview_assets_skip_the_full_decoder(self):
+        with TemporaryDirectory() as directory:
+            diffusion, encoder, decoder = (
+                (Path(directory) / name).resolve() for name in ("dit", "encoder", "tae")
+            )
+            for path in (diffusion, encoder, decoder):
+                path.touch()
+            model = Model(diffusion, encoder, Path("missing vae"), 8, tiny_vae=decoder)
+            args = SimpleNamespace(
+                diffusion=None, encoder=None, vae=None, tiny_vae=True
+            )
+            assets = resolve_assets(model, args, tiny=True, reference=False)
+        self.assertEqual(
+            assets, {"diffusion": diffusion, "encoder": encoder, "tiny_vae": decoder}
+        )
 
 
 if __name__ == "__main__":

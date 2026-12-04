@@ -1,6 +1,22 @@
-# Few-step diffusion on Apple Silicon
+# Apple Silicon Diffusion
 
-Run and benchmark distilled image diffusion models locally. Use `modern.py` for FLUX.3 Image Klein, Qwen-Image 2.1 Turbo and compatible GGUF recipes on Metal. Use `turbo.py` for SD-Turbo, SDXL-Turbo and compatible Diffusers checkpoints on PyTorch MPS.
+Run FLUX.3 Image Klein and Qwen-Image 2.1 Turbo locally on Apple Silicon. Compare inference settings on a fixed prompt and seed, with paired images, phase timings and memory measurements. The same CLI runs SD-Turbo and SDXL-Turbo through PyTorch MPS.
+
+## Quick start
+
+From a checkout, use native Apple Silicon Python 3.12, CMake on `PATH`, and Xcode Command Line Tools. The Metal package installs the Hub client, NumPy and Pillow. The runtime is built once and goes in `~/.cache/silicon-diffusion`.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install .
+source .venv/bin/activate
+silicon-diffusion setup-metal
+silicon-diffusion list-models
+silicon-diffusion generate "A teal ceramic teapot in a sunlit studio" \
+  --model flux3-klein --output outputs/flux3.png
+```
+
+The first generation downloads the model into the Hugging Face cache. Run `silicon-diffusion prefetch --model flux3-klein` to download ahead of time, then pass `--offline` to generate without network access.
 
 ## FLUX.3 and Qwen-Image 2.1 on Metal
 
@@ -11,34 +27,16 @@ Run and benchmark distilled image diffusion models locally. Use `modern.py` for 
 
 The profiles use a Q4 GGUF denoiser and Q4 Qwen3-VL text encoder with the corresponding full decoder. Each component is pinned to a Hub revision. The 512 × 512 default makes it possible to start within a laptop memory budget. The runtime maps model weights from disk and offloads inactive weights to host memory. [FLUX.3 runtime guide](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/flux3.md) · [Qwen-Image 2.1 runtime guide](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/qwen_image_2.1.md)
 
-Build the tested stable-diffusion.cpp revision with CMake and Xcode Command Line Tools. Run these commands from the project directory to put the executable under its ignored `.runtime` directory. For the Metal CLI alone, Python only needs the Hub client, NumPy and Pillow.
-
 ```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install huggingface-hub==2.5.0 numpy==2.5.5 pillow==13.0.0
-mkdir -p .runtime
-git clone --recurse-submodules https://github.com/leejet/stable-diffusion.cpp.git .runtime/source
-git -C .runtime/source checkout 5fdf590e4aa44598bdaeec3fbfa956aaed98b609
-git -C .runtime/source submodule update --init --recursive
-cmake -S .runtime/source -B .runtime/build -DCMAKE_BUILD_TYPE=Release \
-  -DSD_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON
-cmake --build .runtime/build --target sd-cli --parallel 3
-mkdir -p .runtime/bin
-ln -s ../build/bin/sd-cli .runtime/bin/sd-cli
-```
-
-```sh
-.venv/bin/python modern.py list-models
-.venv/bin/python modern.py prefetch --model flux3-klein
-.venv/bin/python modern.py generate "A ceramic teapot in a sunlit studio" \
-  --model flux3-klein --offline --output outputs/flux3.png
-.venv/bin/python modern.py generate "A ceramic teapot in a sunlit studio" \
+silicon-diffusion generate "A ceramic teapot in a sunlit studio" \
   --model qwen-image-2.1-turbo --output outputs/qwen21.png
-.venv/bin/python modern.py benchmark "A ceramic teapot in a sunlit studio" \
+silicon-diffusion benchmark "A ceramic teapot in a sunlit studio" \
   --model flux3-klein --offline --repeats 2 --output-dir outputs/flux3-benchmark
 ```
 
-The benchmark alternates baseline and denoiser Flash Attention with the same seed, prompt and settings. It saves paired PNGs and a JSON report with process wall time, runtime stage timings when available, macOS memory counters and mean absolute pixel difference. Each sample launches its own process, so wall time includes loading weights. Use `--binary` for a different compatible runtime build. Pass `--diffusion`, `--encoder`, or `--vae` to substitute local weights.
+The benchmark alternates baseline and denoiser Flash Attention with the same seed, prompt and settings. It saves paired PNGs and a JSON report with process wall time, runtime stage timings when available, macOS memory counters and mean absolute pixel difference. Each sample launches its own process, so wall time includes loading weights. The runtime build is pinned to stable-diffusion.cpp revision `5fdf590e4aa4`. Use `--binary` for a different compatible build, or pass `--diffusion`, `--encoder` or `--vae` to substitute local weights.
+
+Qwen-Image 2.1 Turbo also supports a preview decoder. Use `generate --tiny-vae` for TAEQI2.1 or `benchmark --compare tiny-vae` to compare it against the original decoder. A custom Metal recipe can specify matching `tiny_vae` weights. [TAEQI2.1 model](https://huggingface.co/madebyollin/taeqi2_1)
 
 For a compatible Euler recipe with a GGUF text encoder, pass a TOML file to `--model`. Relative weights resolve from the TOML file's directory. You can also use a table with a Hub `repo`, `revision` and `filename` for any of the three weights.
 
@@ -60,18 +58,16 @@ Use Python 3.12. The CLI selects MPS when available and also supports `--device 
 On MPS, resident modes load weights directly onto the device. For full SDXL decoding on the 16 GB MacBook Air, the CLI defaults to loading denoiser and text encoder layers as needed while keeping the decoder on MPS. Paired SDXL benchmarks use the same memory strategy for both decoders. Use `--offload` or `--no-offload` to select a strategy explicitly.
 
 ```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python turbo.py list-models
-.venv/bin/python turbo.py generate "A research rover on a rocky shoreline"
+python -m pip install '.[mps]'
+silicon-diffusion generate "A research rover on a rocky shoreline" --model sd-turbo
 ```
 
 ## Preview a few seeds and finalize one image
 
 ```sh
-.venv/bin/python turbo.py generate "A research rover on a rocky shoreline" \
+silicon-diffusion generate "A research rover on a rocky shoreline" \
   --model sdxl-turbo --mode tiny-vae --count 3 --seed 47 --save-latents --output outputs/rover.png
-.venv/bin/python turbo.py decode outputs/rover-2.safetensors --output outputs/selected.png
+silicon-diffusion decode outputs/rover-2.safetensors --output outputs/selected.png
 ```
 
 The first command encodes the prompt once, uses a separate seed per image, and saves each denoised latent. The second command recognizes the built-in checkpoint from the latent metadata and uses the original VAE alone. Use the original decoder to reproduce baseline output. With either built-in profile, the default is one step at 512 × 512 and zero guidance. Set `--steps`, `--width`, `--height`, or `--guidance-scale` to experiment.
@@ -81,7 +77,8 @@ The first command encodes the prompt once, uses a separate seed per image, and s
 Use [example-profile.toml](example-profile.toml) as a template. Keep the declared family consistent with the checkpoint's Diffusers text-to-image pipeline, set the source to a Hub model ID or a local Diffusers directory, and specify the default generation settings. Local paths beginning with `./` or `../` resolve relative to the TOML file. The optional preview VAE section sets the checkpoint used by `tiny-vae`.
 
 ```sh
-.venv/bin/python turbo.py generate "A ceramic teapot" --model example-profile.toml --width 384 --height 512
+silicon-diffusion generate "A ceramic teapot" --backend mps --model example-profile.toml \
+  --width 384 --height 512
 ```
 
 For custom checkpoints, pass the same TOML profile to `decode --model`. Latent metadata records the checkpoint, revision, family, and image size used to produce it.
@@ -106,12 +103,12 @@ On the same Mac, isolated SDXL-Turbo decoding of one saved 512 × 512 latent too
 ## Reproduce
 
 ```sh
-.venv/bin/python turbo.py benchmark --model sd-turbo --repeats 5
-.venv/bin/python turbo.py benchmark --model sdxl-turbo --mode tiny-vae --output-dir outputs/sdxl
-.venv/bin/python turbo.py benchmark --model sdxl-turbo --mode tiny-vae --no-reference --output-dir outputs/sdxl-preview
+silicon-diffusion benchmark --model sd-turbo --repeats 5
+silicon-diffusion benchmark --model sdxl-turbo --mode tiny-vae --output-dir outputs/sdxl
+silicon-diffusion benchmark --model sdxl-turbo --mode tiny-vae --no-reference --output-dir outputs/sdxl-preview
 ```
 
-The command saves raw timings, phase measurements, prompts and paired PNGs under `outputs/benchmark` by default. Supply `--cases` with a JSON array of objects containing `name`, `prompt`, and `seed` to benchmark your own inputs. The built-in checkpoint revisions are pinned in `profiles.py`.
+The command saves raw timings, phase measurements, prompts and paired PNGs under `outputs/benchmark` by default. Supply `--cases` with a JSON array of objects containing `name`, `prompt`, and `seed` to benchmark your own inputs. The built-in checkpoint revisions are pinned in `silicon_diffusion/profiles.py`.
 
 ```sh
 .venv/bin/python -m unittest discover -s tests

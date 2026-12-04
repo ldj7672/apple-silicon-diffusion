@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "apple-silicon-diffusion"
+version = "0.1.0"
+description = "Run and benchmark few-step image diffusion on Apple Silicon"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "huggingface-hub==2.5.0",
+    "numpy==2.5.5",
+    "pillow==13.0.0",
+]
+
+[project.optional-dependencies]
+mps = [
+    "accelerate==1.16.0",
+    "diffusers==0.43.0",
+    "safetensors==0.8.0",
+    "torch==2.15.0",
+    "transformers==5.22.2",
+]
+
+[project.scripts]
+silicon-diffusion = "silicon_diffusion.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["silicon_diffusion*"]
